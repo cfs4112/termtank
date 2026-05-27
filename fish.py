@@ -1,0 +1,280 @@
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from typing import Protocol
+
+from models import FishIntent, FishTypeInfo, TankBounds, WorldState
+
+MIRROR_TRANSLATION = str.maketrans(
+    {
+        "<": ">",
+        ">": "<",
+        "(": ")",
+        ")": "(",
+        "[": "]",
+        "]": "[",
+        "{": "}",
+        "}": "{",
+        "/": "\\",
+        "\\": "/",
+    }
+)
+
+
+def mirror_sprite(text: str) -> str:
+    """Flip sprite orientation by reversing and mirroring directional characters."""
+    return text[::-1].translate(MIRROR_TRANSLATION)
+
+
+@dataclass
+class FishTraits:
+    speed: float
+    art: str
+    favorite_depth: float
+    neuroticity: float
+
+
+class FishBrain(Protocol):
+    def decide(self, fish: "Fish", world: WorldState) -> FishIntent:
+        """Return a desired movement vector for this frame."""
+
+
+@dataclass
+class DefaultCruiseBrain:
+    """Baseline movement controller that can be replaced by richer AI later."""
+
+    jitter_strength: float = 0.05
+    depth_pull: float = 0.08
+    vertical_move_chance: float = 0.22
+    strong_correction_band: float = 2.0
+    direction_flip_rate: float = 0.04
+
+    def decide(self, fish: "Fish", world: WorldState) -> FishIntent:
+        min_depth_y = world.bounds.water_y + 1
+        max_depth_y = world.bounds.bottom - 1
+        depth_span = max(1, max_depth_y - min_depth_y)
+        target_depth = min_depth_y + fish.traits.favorite_depth * depth_span
+
+        # More neurotic fish are more likely to abruptly flip direction.
+        flip_chance = fish.traits.neuroticity * self.direction_flip_rate
+        if world.rng.random() < flip_chance:
+            fish.direction *= -1
+
+        vertical_error = target_depth - fish.y
+        if abs(vertical_error) > self.strong_correction_band or (
+            world.rng.random() < self.vertical_move_chance
+        ):
+            dy = vertical_error * self.depth_pull + world.rng.uniform(
+                -self.jitter_strength, self.jitter_strength
+            )
+        else:
+            dy = 0.0
+
+        dx = fish.direction * fish.traits.speed
+        return FishIntent(dx=dx, dy=dy)
+
+
+@dataclass
+class Fish:
+    name: str
+    traits: FishTraits
+    x: float
+    y: float
+    direction: int
+    brain: FishBrain
+
+    def render_art(self) -> str:
+        art = self.traits.art
+        if self.direction < 0:
+            art = mirror_sprite(art)
+
+        return art
+
+    def update(self, world: WorldState) -> None:
+        intent = self.brain.decide(self, world)
+
+        max_dx = max(0.08, self.traits.speed)
+        max_dy = max(0.05, self.traits.speed * 0.25)
+        dx = max(-max_dx, min(max_dx, intent.dx))
+        dy = max(-max_dy, min(max_dy, intent.dy))
+
+        self.x += dx
+        self.y += dy
+
+
+class LargeMouthBass(Fish):
+    def __init__(self, rng: random.Random, x: float, y: float, direction: int):
+        super().__init__(
+            name="largemouth bass",
+            traits=FishTraits(
+                speed=0.75,
+                art="><{{(°O",
+                favorite_depth=0.7,
+                neuroticity=rng.uniform(0.05, 0.3),
+            ),
+            x=x,
+            y=y,
+            direction=direction,
+            brain=DefaultCruiseBrain(),
+        )
+
+
+class Catfish(Fish):
+    def __init__(self, rng: random.Random, x: float, y: float, direction: int):
+        super().__init__(
+            name="catfish",
+            traits=FishTraits(
+                speed=0.2,
+                art="><//;o",
+                favorite_depth=1,
+                neuroticity=rng.uniform(0.35, 0.8),
+            ),
+            x=x,
+            y=y,
+            direction=direction,
+            brain=DefaultCruiseBrain(),
+        )
+
+
+class Bluegill(Fish):
+    def __init__(self, rng: random.Random, x: float, y: float, direction: int):
+        super().__init__(
+            name="bluegill",
+            traits=FishTraits(
+                speed=0.42,
+                art="}(°.",
+                favorite_depth=0.4,
+                neuroticity=rng.uniform(0.2, 0.55),
+            ),
+            x=x,
+            y=y,
+            direction=direction,
+            brain=DefaultCruiseBrain(),
+        )
+
+
+class Pufferfish(Fish):
+    def __init__(self, rng: random.Random, x: float, y: float, direction: int):
+        super().__init__(
+            name="pufferfish",
+            traits=FishTraits(
+                speed=0.3,
+                art=">{°-}",
+                favorite_depth=0.5,
+                neuroticity=rng.uniform(0.45, 0.9),
+            ),
+            x=x,
+            y=y,
+            direction=direction,
+            brain=DefaultCruiseBrain(),
+        )
+
+
+class Pike(Fish):
+    def __init__(self, rng: random.Random, x: float, y: float, direction: int):
+        super().__init__(
+            name="pike",
+            traits=FishTraits(
+                speed=0.72,
+                art="><{{{{{(~\\>",
+                favorite_depth=0.62,
+                neuroticity=rng.uniform(0.18, 0.45),
+            ),
+            x=x,
+            y=y,
+            direction=direction,
+            brain=DefaultCruiseBrain(),
+        )
+
+def clamp_fish_to_bounds(fish: Fish, bounds: TankBounds) -> None:
+    min_x = bounds.left + 1
+    max_x = bounds.right - max(1, len(fish.render_art()))
+    min_y = bounds.water_y + 1
+    max_y = bounds.bottom - 1
+
+    if fish.x <= min_x:
+        fish.x = float(min_x)
+        fish.direction = 1
+    elif fish.x >= max_x:
+        fish.x = float(max_x)
+        fish.direction = -1
+
+    fish.y = max(min_y, min(max_y, fish.y))
+
+
+def update_fish_school(
+    fish_school: list[Fish], tick: int, bounds: TankBounds, rng: random.Random
+) -> None:
+    world = WorldState(tick=tick, bounds=bounds, rng=rng)
+    for fish in fish_school:
+        fish.update(world)
+        clamp_fish_to_bounds(fish, bounds)
+
+
+def collect_fish_types(fish_school: list[Fish]) -> list[FishTypeInfo]:
+    """Collect unique fish types and summary traits for menu pages."""
+    type_map: dict[str, FishTypeInfo] = {}
+    for fish in fish_school:
+        if fish.name not in type_map:
+            type_map[fish.name] = FishTypeInfo(
+                name=fish.name,
+                art=fish.traits.art,
+                speed=fish.traits.speed,
+                favorite_depth=fish.traits.favorite_depth,
+                count=0,
+            )
+        type_map[fish.name].count += 1
+
+    return [type_map[name] for name in sorted(type_map.keys())]
+
+
+def make_initial_fish(bounds: TankBounds, rng: random.Random) -> list[Fish]:
+    """Create a mixed school using a parent fish and child species classes."""
+    mid_y = (bounds.water_y + bounds.bottom) / 2
+    return [
+        Fish(
+            name="starter-fish",
+            traits=FishTraits(
+                speed=0.5,
+                art="><>",
+                favorite_depth=0.55,
+                neuroticity=rng.uniform(0.15, 0.45),
+            ),
+            x=float(bounds.left + 6),
+            y=float(mid_y),
+            direction=1,
+            brain=DefaultCruiseBrain(),
+        ),
+        LargeMouthBass(
+            rng=rng,
+            x=float(bounds.left + 3),
+            y=float(mid_y - 4),
+            direction=1,
+        ),
+        Catfish(
+            rng=rng,
+            x=float(bounds.left + 3),
+            y=float(mid_y + 10),
+            direction=1,
+        ),
+        Catfish(
+            rng=rng,
+            x=float(bounds.left + 1),
+            y=float(mid_y + 12),
+            direction=1,
+        ),
+        Bluegill(
+            rng=rng,
+            x=float(bounds.left + 10),
+            y=float(mid_y - 1),
+            direction=1,
+        ),
+        # Pufferfish(rng=rng, x=float(bounds.left + 14), y=float(mid_y + 2), direction=-1),
+        Pike(
+            rng=rng,
+            x=float(bounds.left + 20),
+            y=float(mid_y - 6),
+            direction=-1,
+        ),
+    ]
