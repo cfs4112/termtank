@@ -112,8 +112,26 @@ class TankRenderer:
         for fish in tank.fish_school:
             fish_y = int(round(fish.y))
             fish_x = int(round(fish.x))
-            if water_y + 1 <= fish_y < bottom and left + 1 <= fish_x < right:
-                self._safe_addstr(stdscr, fish_y, fish_x, fish.render_art())
+            if not (water_y + 1 <= fish_y < bottom):
+                continue
+
+            art = fish.render_art()
+            inner_left = left + 1
+            inner_right = right - 1
+            draw_x = fish_x
+            visible_start = 0
+
+            if draw_x < inner_left:
+                visible_start = inner_left - draw_x
+                draw_x = inner_left
+
+            if draw_x > inner_right or visible_start >= len(art):
+                continue
+
+            max_visible_chars = inner_right - draw_x + 1
+            visible_end = min(len(art), visible_start + max_visible_chars)
+            if visible_start < visible_end:
+                self._safe_addstr(stdscr, fish_y, draw_x, art[visible_start:visible_end])
 
         for bubble in tank.bubbles:
             bubble_y = int(round(bubble.y))

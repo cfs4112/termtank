@@ -17,6 +17,12 @@ Kelp variant (lots of fish + very tall seaweed):
 .venv/bin/python kelp_tank.py
 ```
 
+Infinite ocean-window variant:
+
+```bash
+.venv/bin/python infinite_tank.py
+```
+
 Press `q` to quit.
 
 Controls:
