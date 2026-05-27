@@ -2,12 +2,13 @@
 """Simple terminal fishtank scaffold using curses."""
 
 import curses
+import math
 import random
 import time
 
 from fish import Fish, collect_fish_types, make_initial_fish, update_fish_school
 from menu import draw_popup_menu
-from models import Bubble, TankBounds
+from models import Bubble, Seaweed, TankBounds
 
 FRAME_DELAY = 0.08
 
@@ -36,6 +37,7 @@ def draw_tank(
     stdscr: curses.window,
     tick: int,
     bubbles: list[Bubble],
+    seaweed_patch: list[Seaweed],
     fish_school: list[Fish],
     show_menu: bool,
     menu_selection: int,
@@ -81,6 +83,37 @@ def draw_tank(
     wave = "~" if tick % 2 == 0 else "-"
     for x in range(left + 1, right):
         safe_addch(stdscr, water_y, x, wave if (x + tick) % 3 else "~")
+
+    for plant in seaweed_patch:
+        stem_base_y = bottom - 1
+        for segment in range(plant.height):
+            y = stem_base_y - segment
+            if not (water_y + 1 <= y < bottom):
+                continue
+
+            sway = math.sin(tick * plant.sway_speed + plant.sway_phase + segment * 0.35)
+            x = int(round(plant.x + sway * plant.sway_amplitude))
+            if left + 1 <= x < right:
+                safe_addch(stdscr, y, x, plant.stem_char)
+
+        if plant.branch_number <= 0:
+            continue
+
+        branch_step = max(1, plant.height // (plant.branch_number + 1))
+        for idx in range(1, plant.branch_number + 1):
+            branch_y = stem_base_y - idx * branch_step
+            if not (water_y + 1 <= branch_y < bottom):
+                continue
+
+            sway = math.sin(tick * plant.sway_speed + plant.sway_phase + idx * 0.5)
+            branch_x = int(round(plant.x + sway * plant.sway_amplitude))
+            direction = 1 if sway >= 0 else -1
+            branch_tip_x = branch_x + direction
+            if left + 1 <= branch_tip_x < right:
+                branch_char = plant.branch_char
+                if branch_char in ("/", "\\"):
+                    branch_char = "/" if direction > 0 else "\\"
+                safe_addch(stdscr, branch_y, branch_tip_x, branch_char)
 
     for fish in fish_school:
         fish_y = int(round(fish.y))
@@ -175,6 +208,34 @@ def maybe_spawn_fish_mouth_bubbles(
             )
 
 
+def make_initial_seaweed(bounds: TankBounds, rng: random.Random) -> list[Seaweed]:
+    """Create bottom-anchored seaweed with per-instance appearance and sway traits."""
+    available_x = list(range(bounds.left + 2, bounds.right - 1, 3))
+    if not available_x:
+        return []
+
+    min_plants = 3
+    max_plants = min(8, len(available_x))
+    plant_count = rng.randint(min_plants, max_plants) if max_plants >= min_plants else max_plants
+    positions = rng.sample(available_x, k=plant_count)
+
+    patch: list[Seaweed] = []
+    for x in positions:
+        patch.append(
+            Seaweed(
+                x=x,
+                height=rng.randint(4, 10),
+                branch_number=rng.randint(1, 4),
+                stem_char=rng.choice(["|", "!", ";"]),
+                branch_char=rng.choice(["/", "\\", "~"]),
+                sway_amplitude=rng.uniform(0.45, 1.8),
+                sway_speed=rng.uniform(0.08, 0.2),
+                sway_phase=rng.uniform(0.0, math.tau),
+            )
+        )
+    return patch
+
+
 def update_bubbles(
     bubbles: list[Bubble], water_y: int, left: int, right: int
 ) -> list[Bubble]:
@@ -238,6 +299,7 @@ def run(stdscr: curses.window) -> None:
     tick = 0
     rng = random.Random()
     bubbles: list[Bubble] = []
+    seaweed_patch: list[Seaweed] = []
     fish_school: list[Fish] = []
     show_menu = False
     menu_selection = 0
@@ -256,6 +318,8 @@ def run(stdscr: curses.window) -> None:
         if height >= min_height and width >= min_width:
             if not fish_school:
                 fish_school = make_initial_fish(bounds, rng)
+            if not seaweed_patch:
+                seaweed_patch = make_initial_seaweed(bounds, rng)
 
             maybe_spawn_bubble_cluster(bubbles, left, right, bottom)
             bubbles = update_bubbles(bubbles, water_y, left, right)
@@ -263,6 +327,7 @@ def run(stdscr: curses.window) -> None:
             maybe_spawn_fish_mouth_bubbles(bubbles, fish_school, bounds, rng)
         else:
             bubbles.clear()
+            seaweed_patch.clear()
             fish_school.clear()
 
         fish_types = collect_fish_types(fish_school)
@@ -276,6 +341,7 @@ def run(stdscr: curses.window) -> None:
             stdscr,
             tick,
             bubbles,
+            seaweed_patch,
             fish_school,
             show_menu,
             menu_selection,

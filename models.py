@@ -42,3 +42,15 @@ class FishTypeInfo:
     speed: float
     favorite_depth: float
     count: int
+
+
+@dataclass
+class Seaweed:
+    x: int
+    height: int
+    branch_number: int
+    stem_char: str
+    branch_char: str
+    sway_amplitude: float
+    sway_speed: float
+    sway_phase: float

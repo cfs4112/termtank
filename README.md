@@ -3,6 +3,7 @@
 A terminal-based fishtank starter using Python `curses`.
 
 Fish occasionally emit tiny bubble clusters from their mouths.
+Seaweed patches spawn at startup and sway with unique per-plant shapes.
 
 ## Run
 
