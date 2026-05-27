@@ -60,6 +60,7 @@ class FishTraits:
     size: int
     art: str
     favorite_depth: float
+    neuroticity: float
 
 
 @dataclass
@@ -81,12 +82,18 @@ class DefaultCruiseBrain:
     depth_pull: float = 0.08
     vertical_move_chance: float = 0.22
     strong_correction_band: float = 2.0
+    direction_flip_rate: float = 0.04
 
     def decide(self, fish: "Fish", world: WorldState) -> FishIntent:
         min_depth_y = world.bounds.water_y + 1
         max_depth_y = world.bounds.bottom - 1
         depth_span = max(1, max_depth_y - min_depth_y)
         target_depth = min_depth_y + fish.traits.favorite_depth * depth_span
+
+        # More neurotic fish are more likely to abruptly flip direction.
+        flip_chance = fish.traits.neuroticity * self.direction_flip_rate
+        if world.rng.random() < flip_chance:
+            fish.direction *= -1
 
         vertical_error = target_depth - fish.y
         if abs(vertical_error) > self.strong_correction_band or (
@@ -299,6 +306,7 @@ def make_initial_fish(bounds: TankBounds) -> list[Fish]:
                 size=1,
                 art="><))'>",
                 favorite_depth=0.55,
+                neuroticity=random.uniform(0.15, 0.45),
             ),
             x=float(bounds.left + 6),
             y=float(mid_y),
@@ -312,9 +320,24 @@ def make_initial_fish(bounds: TankBounds) -> list[Fish]:
                 size=1,
                 art="><{{(°O",
                 favorite_depth=0.7,
+                neuroticity=random.uniform(0.05, 0.3),
             ),
             x=float(bounds.left + 3),
             y=float(mid_y - 4),
+            direction=1,
+            brain=DefaultCruiseBrain(),
+        ),
+        Fish(
+            name="catfish",
+            traits=FishTraits(
+                speed=0.2,
+                size=1,
+                art="><//;o",
+                favorite_depth=1,
+                neuroticity=random.uniform(0.35, 0.8),
+            ),
+            x=float(bounds.left + 3),
+            y=float(mid_y + 10),
             direction=1,
             brain=DefaultCruiseBrain(),
         )
