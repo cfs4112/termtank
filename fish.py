@@ -33,6 +33,7 @@ class FishTraits:
     art: str
     favorite_depth: float
     neuroticity: float
+    bubble_rate: float
 
 
 class FishBrain(Protocol):
@@ -112,6 +113,7 @@ class LargeMouthBass(Fish):
                 art="><{{(°O",
                 favorite_depth=0.7,
                 neuroticity=rng.uniform(0.05, 0.3),
+                bubble_rate=0.022,
             ),
             x=x,
             y=y,
@@ -129,6 +131,7 @@ class Catfish(Fish):
                 art="><//;o",
                 favorite_depth=1,
                 neuroticity=rng.uniform(0.35, 0.8),
+                bubble_rate=0.07,
             ),
             x=x,
             y=y,
@@ -146,6 +149,7 @@ class Bluegill(Fish):
                 art="}(°.",
                 favorite_depth=0.4,
                 neuroticity=rng.uniform(0.2, 0.55),
+                bubble_rate=0.016,
             ),
             x=x,
             y=y,
@@ -163,6 +167,7 @@ class Pufferfish(Fish):
                 art=">{°-}",
                 favorite_depth=0.5,
                 neuroticity=rng.uniform(0.45, 0.9),
+                bubble_rate=0.02,
             ),
             x=x,
             y=y,
@@ -180,6 +185,7 @@ class Pike(Fish):
                 art="><{{{{{(~\\>",
                 favorite_depth=0.62,
                 neuroticity=rng.uniform(0.18, 0.45),
+                bubble_rate=0.02,
             ),
             x=x,
             y=y,
@@ -240,6 +246,7 @@ def make_initial_fish(bounds: TankBounds, rng: random.Random) -> list[Fish]:
                 art="><>",
                 favorite_depth=0.55,
                 neuroticity=rng.uniform(0.15, 0.45),
+                bubble_rate=0.018,
             ),
             x=float(bounds.left + 6),
             y=float(mid_y),

@@ -141,7 +141,9 @@ def maybe_spawn_fish_mouth_bubbles(
         return
 
     for fish in fish_school:
-        if rng.random() > 0.015:
+        spawn_chance = fish.traits.bubble_rate
+
+        if rng.random() > spawn_chance:
             continue
 
         fish_x = int(round(fish.x))
