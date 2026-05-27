@@ -11,9 +11,35 @@ Seaweed patches spawn at startup and sway with unique per-plant shapes.
 .venv/bin/python tank.py
 ```
 
+Kelp variant (lots of fish + very tall seaweed):
+
+```bash
+.venv/bin/python kelp_tank.py
+```
+
 Press `q` to quit.
 
 Controls:
 - `m` opens fish menu
 - `f` cycles foreground color
 - `q` quits
+
+## Creating A New Tank Setup
+
+The simulation now uses a `Tank` object that owns bounds and spawned entities.
+
+```python
+from models import Tank, make_seaweed_patch
+from fish import make_initial_fish
+
+tank = Tank.create_for_terminal(height=40, width=120, title=" REEF TANK ")
+if tank is not None:
+	tank.ensure_seeded(rng, make_initial_fish, make_seaweed_patch)
+```
+
+Seaweed instances are standard `Seaweed` objects with configurable `height` and
+`branch_number` attributes, plus sway/look parameters.
+
+Rendering is isolated in `renderer.py` via `TankRenderer`, so you can create
+new visual tank styles by subclassing or replacing the renderer while keeping
+simulation state in `Tank`.

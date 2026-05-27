@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from typing import Protocol
@@ -50,12 +51,19 @@ class DefaultCruiseBrain:
     vertical_move_chance: float = 0.22
     strong_correction_band: float = 2.0
     direction_flip_rate: float = 0.04
+    depth_wander_rate: float = 0.06
+    depth_wander_amplitude: float = 1.1
 
     def decide(self, fish: "Fish", world: WorldState) -> FishIntent:
         min_depth_y = world.bounds.water_y + 1
         max_depth_y = world.bounds.bottom - 1
         depth_span = max(1, max_depth_y - min_depth_y)
-        target_depth = min_depth_y + fish.traits.favorite_depth * depth_span
+        preferred_depth = fish.traits.favorite_depth + fish.depth_preference_offset
+        target_depth = min_depth_y + preferred_depth * depth_span
+        target_depth += math.sin(
+            world.tick * self.depth_wander_rate + fish.depth_variation_phase
+        ) * (self.depth_wander_amplitude * fish.depth_variation_scale)
+        target_depth = max(min_depth_y, min(max_depth_y, target_depth))
 
         # More neurotic fish are more likely to abruptly flip direction.
         flip_chance = fish.traits.neuroticity * self.direction_flip_rate
@@ -84,6 +92,17 @@ class Fish:
     y: float
     direction: int
     brain: FishBrain
+    depth_preference_offset: float = 0.0
+    depth_variation_phase: float = 0.0
+    depth_variation_scale: float = 1.0
+
+    def __post_init__(self) -> None:
+        # Give each fish a unique depth lane and gentle vertical sway to reduce overlap.
+        seed = hash((self.name, int(self.x * 10), int(self.y * 10), self.direction))
+        rng = random.Random(seed)
+        self.depth_preference_offset = rng.uniform(-0.12, 0.12)
+        self.depth_variation_phase = rng.uniform(0.0, math.tau)
+        self.depth_variation_scale = rng.uniform(0.7, 1.35)
 
     def render_art(self) -> str:
         art = self.traits.art

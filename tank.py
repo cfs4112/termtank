@@ -2,141 +2,25 @@
 """Simple terminal fishtank scaffold using curses."""
 
 import curses
-import math
 import random
 import time
 
 from fish import Fish, collect_fish_types, make_initial_fish, update_fish_school
-from menu import draw_popup_menu
-from models import Bubble, Seaweed, TankBounds
+from models import (
+    Bubble,
+    Tank,
+    TankBounds,
+    make_seaweed_patch,
+)
+from renderer import TankRenderer
 
 FRAME_DELAY = 0.08
 
 DEFAULT_FOREGROUND = curses.COLOR_CYAN
 
 
-def safe_addch(stdscr: curses.window, y: int, x: int, ch: object) -> None:
-    try:
-        stdscr.addch(y, x, ch)
-    except curses.error:
-        pass
-
-
-def safe_addstr(stdscr: curses.window, y: int, x: int, text: str) -> None:
-    try:
-        stdscr.addstr(y, x, text)
-    except curses.error:
-        pass
-
-
 def cycle_palette_index(current: int, delta: int, palette_size: int) -> int:
     return (current + delta) % palette_size
-
-
-def draw_tank(
-    stdscr: curses.window,
-    tick: int,
-    bubbles: list[Bubble],
-    seaweed_patch: list[Seaweed],
-    fish_school: list[Fish],
-    show_menu: bool,
-    menu_selection: int,
-    menu_page: str,
-    color_pair_id: int,
-) -> None:
-    """Draw the tank border and a simple moving waterline pattern."""
-    stdscr.erase()
-    stdscr.attrset(curses.color_pair(color_pair_id))
-    height, width = stdscr.getmaxyx()
-
-    min_height = 10
-    min_width = 30
-    if height < min_height or width < min_width:
-        msg = f"Resize terminal to at least {min_width}x{min_height}"
-        stdscr.addstr(max(0, height // 2), max(0, (width - len(msg)) // 2), msg)
-        stdscr.refresh()
-        return
-
-    top = 1
-    left = 2
-    bottom = height - 2
-    right = width - 3
-
-    # Draw top and bottom borders.
-    for x in range(left, right + 1):
-        safe_addch(stdscr, top, x, "=")
-        safe_addch(stdscr, bottom, x, "=")
-
-    # Draw side borders.
-    for y in range(top + 1, bottom):
-        safe_addch(stdscr, y, left, "|")
-        safe_addch(stdscr, y, right, "|")
-
-    # Draw corners.
-    safe_addch(stdscr, top, left, "+")
-    safe_addch(stdscr, top, right, "+")
-    safe_addch(stdscr, bottom, left, "+")
-    safe_addch(stdscr, bottom, right, "+")
-
-    # Draw animated waterline.
-    water_y = top + 2
-    wave = "~" if tick % 2 == 0 else "-"
-    for x in range(left + 1, right):
-        safe_addch(stdscr, water_y, x, wave if (x + tick) % 3 else "~")
-
-    for plant in seaweed_patch:
-        stem_base_y = bottom - 1
-        for segment in range(plant.height):
-            y = stem_base_y - segment
-            if not (water_y + 1 <= y < bottom):
-                continue
-
-            sway = math.sin(tick * plant.sway_speed + plant.sway_phase + segment * 0.35)
-            x = int(round(plant.x + sway * plant.sway_amplitude))
-            if left + 1 <= x < right:
-                safe_addch(stdscr, y, x, plant.stem_char)
-
-        if plant.branch_number <= 0:
-            continue
-
-        branch_step = max(1, plant.height // (plant.branch_number + 1))
-        for idx in range(1, plant.branch_number + 1):
-            branch_y = stem_base_y - idx * branch_step
-            if not (water_y + 1 <= branch_y < bottom):
-                continue
-
-            sway = math.sin(tick * plant.sway_speed + plant.sway_phase + idx * 0.5)
-            branch_x = int(round(plant.x + sway * plant.sway_amplitude))
-            direction = 1 if sway >= 0 else -1
-            branch_tip_x = branch_x + direction
-            if left + 1 <= branch_tip_x < right:
-                branch_char = plant.branch_char
-                if branch_char in ("/", "\\"):
-                    branch_char = "/" if direction > 0 else "\\"
-                safe_addch(stdscr, branch_y, branch_tip_x, branch_char)
-
-    for fish in fish_school:
-        fish_y = int(round(fish.y))
-        fish_x = int(round(fish.x))
-        if water_y + 1 <= fish_y < bottom and left + 1 <= fish_x < right:
-            safe_addstr(stdscr, fish_y, fish_x, fish.render_art())
-
-    for bubble in bubbles:
-        bubble_y = int(round(bubble.y))
-        if water_y + 1 <= bubble_y < bottom and left + 1 <= bubble.x < right:
-            bubble_char = "." if bubble.size == 1 else "o" if bubble.size == 2 else "O"
-            safe_addch(stdscr, bubble_y, bubble.x, bubble_char)
-
-    title = " TERMTANK "
-    safe_addstr(stdscr, top, left + 2, title)
-
-    footer = "Press m for fish menu | f cycle color | q to quit"
-    safe_addstr(stdscr, height - 1, max(0, width - len(footer) - 1), footer)
-
-    if show_menu:
-        draw_popup_menu(stdscr, fish_school, menu_selection, menu_page)
-
-    stdscr.refresh()
 
 
 def maybe_spawn_bubble_cluster(
@@ -208,34 +92,6 @@ def maybe_spawn_fish_mouth_bubbles(
             )
 
 
-def make_initial_seaweed(bounds: TankBounds, rng: random.Random) -> list[Seaweed]:
-    """Create bottom-anchored seaweed with per-instance appearance and sway traits."""
-    available_x = list(range(bounds.left + 2, bounds.right - 1, 3))
-    if not available_x:
-        return []
-
-    min_plants = 3
-    max_plants = min(8, len(available_x))
-    plant_count = rng.randint(min_plants, max_plants) if max_plants >= min_plants else max_plants
-    positions = rng.sample(available_x, k=plant_count)
-
-    patch: list[Seaweed] = []
-    for x in positions:
-        patch.append(
-            Seaweed(
-                x=x,
-                height=rng.randint(4, 10),
-                branch_number=rng.randint(1, 4),
-                stem_char=rng.choice(["|", "!", ";"]),
-                branch_char=rng.choice(["/", "\\", "~"]),
-                sway_amplitude=rng.uniform(0.45, 1.8),
-                sway_speed=rng.uniform(0.08, 0.2),
-                sway_phase=rng.uniform(0.0, math.tau),
-            )
-        )
-    return patch
-
-
 def update_bubbles(
     bubbles: list[Bubble], water_y: int, left: int, right: int
 ) -> list[Bubble]:
@@ -295,54 +151,45 @@ def run(stdscr: curses.window) -> None:
                 curses.init_pair(pair_id, color_choices[fg_index], curses.COLOR_BLACK)
 
     refresh_color_pair()
+    renderer = TankRenderer()
 
     tick = 0
     rng = random.Random()
-    bubbles: list[Bubble] = []
-    seaweed_patch: list[Seaweed] = []
-    fish_school: list[Fish] = []
+    tank: Tank | None = None
     show_menu = False
     menu_selection = 0
     menu_page = "list"
     while True:
         height, width = stdscr.getmaxyx()
-        top = 1
-        left = 2
-        bottom = height - 2
-        right = width - 3
-        water_y = top + 2
-        bounds = TankBounds(top=top, left=left, bottom=bottom, right=right, water_y=water_y)
+        next_tank = Tank.create_for_terminal(height, width)
+        if next_tank is None:
+            tank = None
+        elif tank is None or tank.bounds != next_tank.bounds:
+            tank = next_tank
 
-        min_height = 10
-        min_width = 30
-        if height >= min_height and width >= min_width:
-            if not fish_school:
-                fish_school = make_initial_fish(bounds, rng)
-            if not seaweed_patch:
-                seaweed_patch = make_initial_seaweed(bounds, rng)
+        if tank is not None:
+            tank.ensure_seeded(rng, make_initial_fish, make_seaweed_patch)
 
-            maybe_spawn_bubble_cluster(bubbles, left, right, bottom)
-            bubbles = update_bubbles(bubbles, water_y, left, right)
-            update_fish_school(fish_school, tick, bounds, rng)
-            maybe_spawn_fish_mouth_bubbles(bubbles, fish_school, bounds, rng)
-        else:
-            bubbles.clear()
-            seaweed_patch.clear()
-            fish_school.clear()
+            maybe_spawn_bubble_cluster(
+                tank.bubbles, tank.bounds.left, tank.bounds.right, tank.bounds.bottom
+            )
+            tank.bubbles = update_bubbles(
+                tank.bubbles, tank.bounds.water_y, tank.bounds.left, tank.bounds.right
+            )
+            update_fish_school(tank.fish_school, tick, tank.bounds, rng)
+            maybe_spawn_fish_mouth_bubbles(tank.bubbles, tank.fish_school, tank.bounds, rng)
 
-        fish_types = collect_fish_types(fish_school)
+        fish_types = collect_fish_types(tank.fish_school if tank is not None else [])
         if fish_types:
             menu_selection = max(0, min(menu_selection, len(fish_types) - 1))
         else:
             menu_selection = 0
             menu_page = "list"
 
-        draw_tank(
+        renderer.draw(
             stdscr,
             tick,
-            bubbles,
-            seaweed_patch,
-            fish_school,
+            tank,
             show_menu,
             menu_selection,
             menu_page,
