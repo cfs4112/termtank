@@ -9,3 +9,8 @@ A terminal-based fishtank starter using Python `curses`.
 ```
 
 Press `q` to quit.
+
+Controls:
+- `m` opens fish menu
+- `f` cycles foreground color
+- `q` quits

@@ -11,6 +11,8 @@ from models import Bubble, TankBounds
 
 FRAME_DELAY = 0.08
 
+DEFAULT_FOREGROUND = curses.COLOR_CYAN
+
 
 def safe_addch(stdscr: curses.window, y: int, x: int, ch: object) -> None:
     try:
@@ -26,6 +28,10 @@ def safe_addstr(stdscr: curses.window, y: int, x: int, text: str) -> None:
         pass
 
 
+def cycle_palette_index(current: int, delta: int, palette_size: int) -> int:
+    return (current + delta) % palette_size
+
+
 def draw_tank(
     stdscr: curses.window,
     tick: int,
@@ -34,9 +40,11 @@ def draw_tank(
     show_menu: bool,
     menu_selection: int,
     menu_page: str,
+    color_pair_id: int,
 ) -> None:
     """Draw the tank border and a simple moving waterline pattern."""
     stdscr.erase()
+    stdscr.attrset(curses.color_pair(color_pair_id))
     height, width = stdscr.getmaxyx()
 
     min_height = 10
@@ -89,7 +97,7 @@ def draw_tank(
     title = " TERMTANK "
     safe_addstr(stdscr, top, left + 2, title)
 
-    footer = "Press m for fish menu | q to quit"
+    footer = "Press m for fish menu | f cycle color | q to quit"
     safe_addstr(stdscr, height - 1, max(0, width - len(footer) - 1), footer)
 
     if show_menu:
@@ -157,6 +165,34 @@ def run(stdscr: curses.window) -> None:
     stdscr.nodelay(True)
     stdscr.timeout(0)
 
+    if curses.has_colors():
+        curses.start_color()
+        curses.use_default_colors()
+
+    color_choices = [
+        curses.COLOR_BLACK,
+        curses.COLOR_RED,
+        curses.COLOR_GREEN,
+        curses.COLOR_YELLOW,
+        curses.COLOR_BLUE,
+        curses.COLOR_MAGENTA,
+        curses.COLOR_CYAN,
+        curses.COLOR_WHITE,
+    ]
+    fg_index = color_choices.index(DEFAULT_FOREGROUND)
+
+    pair_id = 1
+
+    def refresh_color_pair() -> None:
+        if curses.has_colors():
+            try:
+                # Use the terminal default background so only glyph foreground is colored.
+                curses.init_pair(pair_id, color_choices[fg_index], -1)
+            except curses.error:
+                curses.init_pair(pair_id, color_choices[fg_index], curses.COLOR_BLACK)
+
+    refresh_color_pair()
+
     tick = 0
     rng = random.Random()
     bubbles: list[Bubble] = []
@@ -201,6 +237,7 @@ def run(stdscr: curses.window) -> None:
             show_menu,
             menu_selection,
             menu_page,
+            pair_id,
         )
         key = stdscr.getch()
         if key in (ord("q"), ord("Q")):
@@ -224,6 +261,9 @@ def run(stdscr: curses.window) -> None:
             if key in (ord("m"), ord("M")):
                 show_menu = True
                 menu_page = "list"
+            elif key in (ord("f"), ord("F")):
+                fg_index = cycle_palette_index(fg_index, 1, len(color_choices))
+                refresh_color_pair()
 
         tick += 1
         time.sleep(FRAME_DELAY)
