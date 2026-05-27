@@ -2,6 +2,8 @@
 
 A terminal-based fishtank starter using Python `curses`.
 
+Fish occasionally emit tiny bubble clusters from their mouths.
+
 ## Run
 
 ```bash

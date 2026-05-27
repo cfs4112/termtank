@@ -133,6 +133,46 @@ def maybe_spawn_bubble_cluster(
         )
 
 
+def maybe_spawn_fish_mouth_bubbles(
+    bubbles: list[Bubble], fish_school: list[Fish], bounds: TankBounds, rng: random.Random
+) -> None:
+    """Occasionally emit tiny bubble clusters near each fish's mouth."""
+    if not fish_school:
+        return
+
+    for fish in fish_school:
+        if rng.random() > 0.015:
+            continue
+
+        fish_x = int(round(fish.x))
+        fish_y = int(round(fish.y))
+        art_len = max(1, len(fish.render_art()))
+
+        # Treat the movement-leading edge as the mouth position.
+        mouth_x = fish_x + art_len - 1 if fish.direction > 0 else fish_x
+        mouth_y = fish_y
+
+        cluster_count = rng.randint(1, 3)
+        for _ in range(cluster_count):
+            x = mouth_x + rng.randint(-1, 1)
+            y = float(mouth_y + rng.randint(-1, 0))
+
+            if not (bounds.left + 1 <= x < bounds.right):
+                continue
+            if not (bounds.water_y + 1 <= y < bounds.bottom):
+                continue
+
+            bubbles.append(
+                Bubble(
+                    x=x,
+                    y=y,
+                    size=rng.choices([1, 2], weights=[4, 1], k=1)[0],
+                    rise_speed=rng.uniform(0.2, 0.45),
+                    shrink_timer=rng.uniform(2.0, 4.5),
+                )
+            )
+
+
 def update_bubbles(
     bubbles: list[Bubble], water_y: int, left: int, right: int
 ) -> list[Bubble]:
@@ -218,6 +258,7 @@ def run(stdscr: curses.window) -> None:
             maybe_spawn_bubble_cluster(bubbles, left, right, bottom)
             bubbles = update_bubbles(bubbles, water_y, left, right)
             update_fish_school(fish_school, tick, bounds, rng)
+            maybe_spawn_fish_mouth_bubbles(bubbles, fish_school, bounds, rng)
         else:
             bubbles.clear()
             fish_school.clear()
