@@ -93,6 +93,11 @@ class Fish:
     y: float
     direction: int
     brain: FishBrain
+    catch_weight_lb: float | None = None
+    catch_length_in: float | None = None
+    catch_location: str | None = None
+    catch_description: str | None = None
+    catch_nickname: str | None = None
     depth_preference_offset: float = 0.0
     depth_variation_phase: float = 0.0
     depth_variation_scale: float = 1.0
@@ -274,6 +279,29 @@ def collect_fish_types(fish_school: list[Fish]) -> list[FishTypeInfo]:
                 count=0,
             )
         type_map[fish.name].count += 1
+
+        details: list[str] = []
+        detail_map: dict[str, str] = {}
+        if fish.catch_nickname:
+            details.append(f'"{fish.catch_nickname}"')
+            detail_map["nickname"] = fish.catch_nickname
+        if fish.catch_weight_lb is not None:
+            weight_text = f"{fish.catch_weight_lb:.2f} lb"
+            details.append(weight_text)
+            detail_map["weight"] = weight_text
+        if fish.catch_length_in is not None:
+            length_text = f"{fish.catch_length_in:.1f} in"
+            details.append(length_text)
+            detail_map["length"] = length_text
+        if fish.catch_location:
+            details.append(f"@ {fish.catch_location}")
+            detail_map["location"] = fish.catch_location
+        if fish.catch_description:
+            details.append(f"- {fish.catch_description}")
+            detail_map["description"] = fish.catch_description
+        if details:
+            type_map[fish.name].catch_entries.append(" ".join(details))
+            type_map[fish.name].catch_details.append(detail_map)
 
     return [type_map[name] for name in sorted(type_map.keys())]
 

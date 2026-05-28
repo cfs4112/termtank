@@ -47,6 +47,8 @@ class FishTypeInfo:
     speed: float
     favorite_depth: float
     count: int
+    catch_entries: list[str] = field(default_factory=list)
+    catch_details: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass

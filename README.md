@@ -23,6 +23,27 @@ Infinite ocean-window variant:
 .venv/bin/python infinite_tank.py
 ```
 
+Config-driven stocked tank (requires JSON path arg):
+
+```bash
+.venv/bin/python config_tank.py tank_config.example.json
+```
+
+Config fields:
+- `tank_title`: string
+- `seaweed.quantity`: number of seaweed plants
+- `seaweed.height`: fixed seaweed height
+- `fish`: list of fish objects, each requiring:
+	- `species`
+	- `nickname` (optional)
+	- `weight`
+	- `length`
+	- `location`
+	- `description`
+
+When a fish species is selected in the menu details page, the configured catch
+entries are shown with nickname (if set), weight, length, location, and description.
+
 Press `q` to quit.
 
 Controls:

@@ -39,11 +39,28 @@ def draw_popup_menu(
         title = "[ Fish Details ]"
         rows = [
             selected.art,
-            f"Name: {selected.name}",
-            f"Count: {selected.count}",
-            f"Speed: {selected.speed:.2f}",
-            f"Depth: {selected.favorite_depth:.2f}",
+            f"Species: {selected.name}",
         ]
+        if selected.catch_details:
+            rows.append("")
+            rows.append("Caught Fish:")
+            for idx, detail in enumerate(selected.catch_details, start=1):
+                label = detail.get("nickname", f"Catch {idx}")
+                rows.append(f"- {label}")
+                if "weight" in detail:
+                    rows.append(f"  Weight: {detail['weight']}")
+                if "length" in detail:
+                    rows.append(f"  Length: {detail['length']}")
+                if "location" in detail:
+                    rows.append(f"  Location: {detail['location']}")
+                if "description" in detail:
+                    rows.append(f"  Note: {detail['description']}")
+                rows.append("")
+
+        rows.append("Tank Stats:")
+        rows.append(f"Count: {selected.count}")
+        rows.append(f"Speed: {selected.speed:.2f}")
+        rows.append(f"Depth: {selected.favorite_depth:.2f}")
         help_text = " b back | m/ESC ="
         selected_row = selected_index
     else:

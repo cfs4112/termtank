@@ -1,0 +1,32 @@
+{
+  "tank_title": " MY CATCH TANK ",
+  "seaweed": {
+    "quantity": 10,
+    "height": 8
+  },
+  "fish": [
+    {
+      "species": "smallmouth bass",
+      "nickname": "Rocky",
+      "weight": 2.8,
+      "length": 17.5,
+      "location": "Lake Erie",
+      "description": "Caught at sunrise near rocky drop-off."
+    },
+    {
+      "species": "catfish",
+      "nickname": "Whiskers",
+      "weight": 4.1,
+      "length": 24.0,
+      "location": "Ohio River",
+      "description": "Heavy pull from deep channel edge."
+    },
+    {
+      "species": "bluegill",
+      "weight": 0.6,
+      "length": 8.0,
+      "location": "Neighborhood pond",
+      "description": "Biggest panfish of the afternoon."
+    }
+  ]
+}
