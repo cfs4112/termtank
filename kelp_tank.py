@@ -67,6 +67,7 @@ def make_kelp_fish(bounds: TankBounds, rng: random.Random) -> list[Fish]:
                     favorite_depth=rng.uniform(0.25, 0.75),
                     neuroticity=rng.uniform(0.2, 0.6),
                     bubble_rate=0.02,
+                    rarity=0.9,
                 ),
                 x=float(rng.randint(spawn_left, spawn_right)),
                 y=float(rng.randint(min_y, max_y)),

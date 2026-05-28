@@ -10,8 +10,8 @@ from fish import (
     Catfish,
     Fish,
     LargeMouthBass,
+    SmallMouthBass,
     Pike,
-    Pufferfish,
     collect_fish_types,
 )
 from models import Bubble, Seaweed, Tank, TankBounds, WorldState
@@ -31,6 +31,17 @@ MAX_TOTAL_FISH = 24
 OFFSCREEN_SPAWN_MARGIN = 8
 OFFSCREEN_DESPAWN_MARGIN = 16
 SPAWN_CHANCE_PER_FRAME = 0.32
+
+
+def weighted_species_pick(rng: random.Random) -> type[Fish]:
+    """Pick a fish class using inverse-rarity weighting."""
+    species_pool: list[type[Fish]] = [Bluegill, LargeMouthBass, Pike, Catfish, SmallMouthBass]
+    samples = [
+        species(rng=rng, x=0.0, y=0.0, direction=1)
+        for species in species_pool
+    ]
+    rarity_weights = [1.0 / max(0.1, fish.traits.rarity) for fish in samples]
+    return rng.choices(species_pool, weights=rarity_weights, k=1)[0]
 
 
 def make_reasonable_seaweed(bounds: TankBounds, rng: random.Random) -> list[Seaweed]:
@@ -81,9 +92,7 @@ def spawn_streaming_fish(fish_school: list[Fish], bounds: TankBounds, rng: rando
     if rng.random() > SPAWN_CHANCE_PER_FRAME:
         return
 
-    species_pool = [Bluegill, LargeMouthBass, Pufferfish, Pike, Catfish]
-    species_weights = [5, 3, 2, 2, 2]
-    fish_cls = rng.choices(species_pool, weights=species_weights, k=1)[0]
+    fish_cls = weighted_species_pick(rng)
 
     direction = rng.choice([-1, 1])
     if direction > 0:

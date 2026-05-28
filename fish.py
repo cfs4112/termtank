@@ -35,6 +35,7 @@ class FishTraits:
     favorite_depth: float
     neuroticity: float
     bubble_rate: float
+    rarity: float
 
 
 class FishBrain(Protocol):
@@ -133,6 +134,7 @@ class LargeMouthBass(Fish):
                 favorite_depth=0.7,
                 neuroticity=rng.uniform(0.05, 0.3),
                 bubble_rate=0.022,
+                rarity=1.6,
             ),
             x=x,
             y=y,
@@ -151,6 +153,7 @@ class Catfish(Fish):
                 favorite_depth=1,
                 neuroticity=rng.uniform(0.35, 0.8),
                 bubble_rate=0.07,
+                rarity=2.2,
             ),
             x=x,
             y=y,
@@ -165,10 +168,11 @@ class Bluegill(Fish):
             name="bluegill",
             traits=FishTraits(
                 speed=0.42,
-                art="}(°.",
+                art="}(;.",
                 favorite_depth=0.4,
                 neuroticity=rng.uniform(0.2, 0.55),
                 bubble_rate=0.016,
+                rarity=1.0,
             ),
             x=x,
             y=y,
@@ -187,6 +191,7 @@ class Pufferfish(Fish):
                 favorite_depth=0.5,
                 neuroticity=rng.uniform(0.45, 0.9),
                 bubble_rate=0.02,
+                rarity=5,
             ),
             x=x,
             y=y,
@@ -205,6 +210,25 @@ class Pike(Fish):
                 favorite_depth=0.62,
                 neuroticity=rng.uniform(0.18, 0.45),
                 bubble_rate=0.02,
+                rarity=3.2,
+            ),
+            x=x,
+            y=y,
+            direction=direction,
+            brain=DefaultCruiseBrain(),
+        )
+
+class SmallMouthBass(Fish):
+    def __init__(self, rng: random.Random, x: float, y: float, direction: int):
+        super().__init__(
+            name="smallmouth bass",
+            traits=FishTraits(
+                speed=0.65,
+                art="><{(°o",
+                favorite_depth=0.87,
+                neuroticity=rng.uniform(0.19, 0.50),
+                bubble_rate=0.03,
+                rarity=1.8,
             ),
             x=x,
             y=y,
@@ -266,6 +290,7 @@ def make_initial_fish(bounds: TankBounds, rng: random.Random) -> list[Fish]:
                 favorite_depth=0.55,
                 neuroticity=rng.uniform(0.15, 0.45),
                 bubble_rate=0.018,
+                rarity=1.0,
             ),
             x=float(bounds.left + 6),
             y=float(mid_y),
@@ -302,5 +327,11 @@ def make_initial_fish(bounds: TankBounds, rng: random.Random) -> list[Fish]:
             x=float(bounds.left + 20),
             y=float(mid_y - 6),
             direction=-1,
+        ),
+        SmallMouthBass(
+            rng=rng,
+            x=float(bounds.left + 25),
+            y=float(mid_y + 3),
+            direction=1,
         ),
     ]
