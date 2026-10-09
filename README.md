@@ -23,6 +23,12 @@ Infinite ocean-window variant:
 .venv/bin/python infinite_tank.py
 ```
 
+Borderless full-terminal variant:
+
+```bash
+.venv/bin/python boundless.py
+```
+
 Config-driven stocked tank (requires JSON path arg):
 
 ```bash
@@ -50,6 +56,9 @@ Controls:
 - `m` opens fish menu
 - `f` cycles foreground color
 - `q` quits
+
+In the boundless variant, `f` still cycles foreground color and `q` quits; no
+control hints are shown on screen.
 
 ## Creating A New Tank Setup
 

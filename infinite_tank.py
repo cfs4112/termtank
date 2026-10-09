@@ -8,6 +8,7 @@ import time
 from fish import (
     Bluegill,
     Catfish,
+    DefaultCruiseBrain,
     Fish,
     LargeMouthBass,
     SmallMouthBass,
@@ -26,11 +27,11 @@ from tank import (
 FRAME_DELAY = 0.08
 DEFAULT_FOREGROUND = curses.COLOR_CYAN
 
-MAX_VISIBLE_FISH = 14
-MAX_TOTAL_FISH = 24
+MAX_VISIBLE_FISH = 9
+MAX_TOTAL_FISH = MAX_VISIBLE_FISH + 1
 OFFSCREEN_SPAWN_MARGIN = 8
 OFFSCREEN_DESPAWN_MARGIN = 16
-SPAWN_CHANCE_PER_FRAME = 0.32
+SPAWN_CHANCE_PER_FRAME = 0.2
 
 
 def weighted_species_pick(rng: random.Random) -> type[Fish]:
@@ -110,11 +111,19 @@ def spawn_streaming_fish(fish_school: list[Fish], bounds: TankBounds, rng: rando
         y=float(rng.randint(min_y, max_y)),
         direction=direction,
     )
+    new_fish.brain = DefaultCruiseBrain(
+        jitter_strength=0.02,
+        depth_pull=0.06,
+        vertical_move_chance=0.15,
+        direction_flip_rate=0.012,
+        depth_wander_rate=0.04,
+        depth_wander_amplitude=0.7,
+    )
 
     desired_depth = new_fish.traits.favorite_depth + new_fish.depth_preference_offset
     desired_depth = max(0.0, min(1.0, desired_depth))
     preferred_y = min_y + desired_depth * depth_span
-    jitter = rng.uniform(-1.5, 1.5)
+    jitter = rng.uniform(-0.8, 0.8)
     new_fish.y = max(min_y, min(max_y, preferred_y + jitter))
 
     fish_school.append(new_fish)
